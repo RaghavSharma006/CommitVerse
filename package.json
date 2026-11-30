@@ -1,1 +1,14 @@
-{"name":"commitverse","version":"1.0.0","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","demo":"node scripts/generate.mjs --sample --username demo --out examples","test":"node --test scripts/engine.test.mjs"},"engines":{"node":">=22"}}
+{
+  "name": "commitverse",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "demo": "node scripts/generate.mjs --sample --username demo --out examples",
+    "test": "node --test scripts/engine.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
