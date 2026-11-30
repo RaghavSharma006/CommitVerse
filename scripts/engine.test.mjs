@@ -1,0 +1,10 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { THEMES, sampleData, normalizeData, renderSVG } from '../src/engine.mjs';
+const data=sampleData(new Date('2026-11-30T00:00:00Z'));
+test('calendar is 53 weeks and aligned to Sundays',()=>{const cells=normalizeData(data);assert.equal(cells.length,371);assert.equal(new Date(cells[0].date+'T00:00:00Z').getUTCDay(),0);assert.equal(cells.filter(c=>c.future).length,5);});
+test('sample generator is deterministic',()=>assert.deepEqual(data,sampleData(new Date('2026-11-30T00:00:00Z'))));
+for(const theme of Object.keys(THEMES))test(`${theme}: animated, standalone, safe`,()=>{const s=renderSVG(data,{theme,username:'<demo>&',speed:1.5});assert.match(s,/<svg xmlns=/);assert.match(s,/<animate(?:Motion|Transform)? /);assert.match(s,/&lt;demo&gt;&amp;/);assert.doesNotMatch(s,/<script|<foreignObject|<image|https?:\/\/(?!www\.w3\.org)/i);assert.match(s,/<\/svg>$/);assert.doesNotMatch(s,/NaN|undefined/);assert.ok(s.length<400000);});
+test('handles all-zero contributions',()=>{for(const t of Object.keys(THEMES))assert.doesNotThrow(()=>renderSVG(data.map(c=>({...c,count:0,level:0})),{theme:t}));});
+test('GraphQL data accepted',()=>{const grid=normalizeData({weeks:[{contributionDays:[{date:'2026-11-30',contributionCount:9,contributionLevel:'THIRD_QUARTILE'}]}]});assert.equal(grid.find(c=>c.date==='2026-11-30').level,3);});
+test('empty or malformed data rejected',()=>assert.throws(()=>normalizeData([])));

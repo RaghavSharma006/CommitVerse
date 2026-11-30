@@ -1,0 +1,10 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+const root=resolve(import.meta.dirname,'..');
+const paths=['src/engine.mjs','scripts/generate.mjs','templates/commitverse.yml'];
+const files=Object.fromEntries(await Promise.all(paths.map(async p=>[p,await readFile(resolve(root,p),'utf8')])));
+files['.github/workflows/commitverse.yml']=files['templates/commitverse.yml'];delete files['templates/commitverse.yml'];
+const engine=files['src/engine.mjs'].replace(/^export /gm,'');
+let html=await readFile(resolve(root,'src/studio.html'),'utf8');
+html=html.replace('/*__ENGINE__*/',()=>engine.replace(/<\/script/gi,'<\\/script')).replace('/*__FILES__*/{}',()=>JSON.stringify(files).replace(/<\/script/gi,'<\\/script'));
+await writeFile(resolve(root,'index.html'),html);console.log('Built standalone index.html');

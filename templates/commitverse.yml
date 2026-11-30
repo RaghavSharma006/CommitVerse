@@ -1,0 +1,35 @@
+name: Update CommitVerse animations
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 2 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: commitverse-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate animations
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CONTRIBUTION_TOKEN: ${{ secrets.CONTRIBUTION_TOKEN }}
+        run: node scripts/generate.mjs --username "$GITHUB_REPOSITORY_OWNER" --theme all --mode dark --speed 1 --out assets/commitverse
+      - name: Commit changed SVGs
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/commitverse
+          if git diff --cached --quiet; then
+            echo 'No animation changes'
+          else
+            git commit -m 'chore: refresh CommitVerse animations'
+            git push
+          fi
