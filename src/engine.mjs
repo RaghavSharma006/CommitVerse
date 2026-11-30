@@ -3,9 +3,8 @@ export const THEMES = {
   snake: {name:'Classic Snake',tag:'ARCADE',desc:'A slow, readable serpent eats each active day and disappears into a portal before the board resets.',accent:'#80f2ad',palette:['#17262a','#184f3b','#20845a','#40be78','#9df6ae'],duration:40},
   muncher: {name:'Commit Muncher',tag:'ARCADE',desc:'An arcade maze with blue walls, power pellets and three trailing ghosts; every route respects the walls.',accent:'#ffdc69',palette:['#222335','#39334b','#645039','#b48735','#ffda71'],duration:36},
   knight: {name:'Commit Knight',tag:'ADVENTURE',desc:'A pixel knight pauses before each sword strike, clearing enemies made from groups of actual contribution days.',accent:'#edbaff',palette:['#261e38','#43305c','#694b9a','#a17ed4','#e9baff'],duration:39},
-  miner: {name:'Strip Mine',tag:'ADVENTURE',desc:'A pixel block-world miner carves two underground strips, mines ore, plants TNT, retreats and reveals gems.',accent:'#69d9ff',palette:['#41474d','#bd8d64','#e7bc50','#62d8e9','#7bf3b9'],duration:38},
-  blocks: {name:'Commit Blocks',tag:'ARCADE',desc:'Connected groups of your actual contribution cells fall into place and lock into the calendar.',accent:'#aab6ff',palette:['#1c263d','#3866a0','#6087d8','#a18bed','#e8af6d'],duration:30},
-  factory: {name:'Commit Factory',tag:'WORLD',desc:'Each active day becomes a crate, carried down to a local processing line.',accent:'#f1cb79',palette:['#27313b','#826849','#b7894b','#d5ad5f','#ffdc88'],duration:34},
+  miner: {name:'Strip Mine',tag:'ADVENTURE',desc:'Mine a tunnel, plant TNT, retreat for the blast, then return to physically collect the revealed contribution ores.',accent:'#69d9ff',palette:['#41474d','#bd8d64','#e7bc50','#62d8e9','#7bf3b9'],duration:38},
+  factory: {name:'Robot Logistics',tag:'WORLD',desc:'Eleven tiny robots fetch real contribution packages, load working elevators, and send them down to their depots.',accent:'#f1cb79',palette:['#27313b','#9b7853','#c7a052','#e6b865','#ffdf8c'],duration:34},
   garden: {name:'Commit Garden',tag:'WORLD',desc:'Flowers bloom in scattered waves while fireflies drift through the garden.',accent:'#f7b6ce',palette:['#24322e','#365c43','#4b9963','#7fce8e','#f6b6ce'],duration:25},
   singularity: {name:'Commit Singularity',tag:'SPACE',desc:'Contribution particles spiral into a gravitational well and re-form.',accent:'#c5a4ff',palette:['#282239','#44365f','#7054a3','#a781ed','#edd0ff'],duration:22},
 };
@@ -229,89 +228,200 @@ function knightScene(grid,t,p,light){
  out+='<g opacity="0">'+motion(p)+actorVisibility(p)+pixelKnight(p)+'</g>';
  return out+stageClear(p,light,'DUNGEON CLEAR');
 }
-function minerPlan(grid,speed){
- const rng=motionRandom(grid.motionSeed+':strip-mine'),plan=scenePlan(.20,12,speed);let pos={col:0,row:1};plan.go(cx(pos),cy(pos));plan.hold(.45);
+
+function minePlan(grid,speed){
+ const rng=motionRandom(grid.motionSeed+':ore-mine'),plan=scenePlan(.145,12,speed),byId=new Map(grid.map(c=>[id(c),c])),excavation=new Map(),pickups=new Map(),events=[],swings=[];
+ const mark=(c,s)=>{if(c&&!c.future)excavation.set(id(c),Math.min(excavation.get(id(c))??Infinity,s));};
+ const walk=(col,row)=>{const c=byId.get(col*7+row);plan.go(cx({col}),cy({row}));mark(c,Math.max(0,plan.time-.08));};
+ const take=(c)=>{if(!c.level||c.future||pickups.has(id(c)))return;plan.hold(.12);pickups.set(id(c),plan.time);plan.hold(.10);};
+ const walkRow=(from,to,row,collect=false)=>{
+  const dir=Math.sign(to-from);for(let col=from;;col+=dir){walk(col,row);if(collect)take(byId.get(col*7+row));if(col===to)break;}
+ };
+ let pos=0;walk(0,1);plan.hold(.5);
  for(let lane=0;lane<2;lane++){
-  const row=lane?5:1,cols=Array.from({length:Math.ceil(COLS/5)},(_,i)=>i*5);if(lane)cols.reverse();
-  plan.go(cx(pos),cy({row}));pos.row=row;
-  for(const col of cols){const group=grid.filter(c=>c.col>=col&&c.col<col+5&&(lane?c.row>=4:c.row<4)&&!c.future);
-   const ores=group.filter(c=>c.level);if(!ores.length)continue;
-   const target=clamp(col+2+Math.floor(rng()*2),0,52);plan.go(cx({col:target}),cy({row}));const at=plan.time;
-   const tnt=ores.length>=4||ores.some(c=>c.level===4);
-   if(!tnt){for(const c of ores){plan.go(cx(c),cy({row}));plan.go(cx(c),cy(c));const start=plan.time;plan.hold(.58);const hit=plan.time;plan.hold(.42);plan.events.push({c,group:[c],ores:[c],at:start,hit,tnt:false});plan.go(cx(c),cy({row}));pos.col=c.col;}continue;}
-   plan.hold(.48);
-   if(tnt){const retreat=clamp(target+(lane?(target<50?3:-3):(target>2?-3:3)),0,52);plan.go(cx({col:retreat}),cy({row}));pos.col=retreat;plan.hold(.48);}else {pos.col=target;plan.hold(.20);}
-   const hit=plan.time;plan.hold(tnt?.67:.4);
-   plan.events.push({c:{col:target,row},group,ores,at,hit,tnt});
+  const row=lane?5:1,dir=lane?-1:1,cols=Array.from({length:Math.ceil(COLS/5)},(_,i)=>i*5);
+  if(lane){cols.reverse();for(let r=2;r<=5;r++)walk(pos,r);}
+  for(const col of cols){
+   const end=Math.min(col+4,COLS-1),rows=lane?[4,5,6]:[0,1,2,3];
+   const group=grid.filter(c=>c.col>=col&&c.col<=end&&rows.includes(c.row)&&!c.future);
+   const ores=group.filter(c=>c.level&&!pickups.has(id(c)));
+   const entry=dir>0?col:end,exit=dir>0?end:col;
+   walkRow(pos,entry,row);pos=entry;
+   if(!ores.length){walkRow(entry,exit,row);pos=exit;continue;}
+   // Work the tunnel face before placing a fictional game bomb.
+   const target=clamp(col+2+(rng()<.5?0:1),col,end);
+   walkRow(pos,target,row);pos=target;
+   let swingAt=plan.time;plan.hold(.48);swings.push({at:swingAt,hit:plan.time});
+   const plant=plan.time;plan.hold(.45);
+   const retreat=clamp(target-dir*3,0,COLS-1);
+   walkRow(target,retreat,row);pos=retreat;
+   plan.hold(.85);const blast=plan.time;
+   for(const c of group)mark(c,blast);
+   plan.hold(.75);const returnAt=plan.time;
+   walkRow(retreat,entry,row);pos=entry;
+   // Traverse the revealed chamber, visiting and collecting each ore at its original cell.
+   const order=rows.slice().sort((a,b)=>Math.abs(a-row)-Math.abs(b-row)||a-b);
+   let currentRow=row;
+   for(let k=0;k<order.length;k++){
+    const r=order[k],targets=ores.filter(c=>c.row===r).sort((a,b)=>(k%2?-dir:dir)*(a.col-b.col));
+    if(!targets.length)continue;
+    for(let rr=currentRow;rr!==r;){rr+=Math.sign(r-rr);walk(pos,rr);}currentRow=r;
+    for(const c of targets){walkRow(pos,c.col,r,true);pos=c.col;take(c);}
+   }
+   for(let rr=currentRow;rr!==row;){rr+=Math.sign(row-rr);walk(pos,rr);}
+   walkRow(pos,exit,row);pos=exit;
+   events.push({target:{col:target,row},group,ores,plant,blast,returnAt,complete:plan.time,retreat:{col:retreat,row}});
   }
  }
- plan.go(cx(pos),175);const p=plan.done();
- for(const e of p.events)for(const c of e.group)c.visit=e.hit;
- for(let i=1;i<p.points.length;i++){const a=p.points[i-1],b=p.points[i];for(const c of grid){if(c.future||c.level)continue;const x=cx(c),y=cy(c);if(Math.abs(a.y-b.y)<.001&&Math.abs(y-a.y)<.1&&x>=Math.min(a.x,b.x)&&x<=Math.max(a.x,b.x)){const f=Math.abs(x-a.x)/Math.max(.001,Math.abs(b.x-a.x));const time=a.time+(b.time-a.time)*f;c.visit=Math.min(c.visit??Infinity,Math.max(0,time-.12*p.scale));}}}
+ plan.go(cx({col:pos}),175);plan.hold(.2);
+ const p=plan.done(),s=p.scale;
+ p.events=events.map(e=>({...e,plant:e.plant*s,blast:e.blast*s,returnAt:e.returnAt*s,complete:e.complete*s}));
+ p.swings=swings.map(e=>({at:e.at*s,hit:e.hit*s}));
+ p.excavation=new Map([...excavation].map(([k,v])=>[k,v*s]));
+ p.pickups=new Map([...pickups].map(([k,v])=>[k,v*s]));
+ // Ores already exposed by tunnel digging are still collected only after their sector blast.
+ for(const e of p.events)for(const c of e.ores)if(p.pickups.has(id(c)))p.excavation.set(id(c),Math.min(p.excavation.get(id(c))??e.blast,e.blast));
  return p;
 }
-function oreTile(c,light){
- const x=X+c.col*P,y=Y+c.row*P,stone=['#41474d','#4b5056','#41484d','#4b4d52','#3e444a'][(c.col*7+c.row*13)%5],colors=['','#bd8d64','#e7bc50','#62d8e9','#7bf3b9'];
- let s=rect(x,y,S,S,stone,'stroke="#222a31" stroke-width=".6"')+rect(x+.8,y+.7,11.3,1.6,'#71767b','opacity=".52"')+rect(x+2,y+4,4,2,'#2e353b','opacity=".8"')+rect(x+8,y+8,4,3,'#2e353b','opacity=".66"');
- if(c.level)for(const [dx,dy,w,h] of [[2,3,3,3],[8,5,3,4],[4,9,3,2]])s+=rect(x+dx,y+dy,w,h,colors[c.level])+rect(x+dx,y+dy,1,1,'#eef3d8','opacity=".75"');
+const oreColors=['','#d6a271','#f4c85a','#67d5ee','#83f5c0'];
+function caveOre(x,y,level,size=3.6){
+ const k=level||1,c=oreColors[k];return '<g shape-rendering="crispEdges">'+rect(x-size,y-size/2,size*2,size,c)+rect(x-size/2,y-size,size,size*2,c)+rect(x-size/2,y-size/2,size/2,size/2,'#fff6d5','opacity=".9"')+rect(x,y+size/2,size,size/2,'#102b34','opacity=".28"')+'</g>';
+}
+function mineRock(c){
+ const x=X+c.col*P,y=Y+c.row*P,col=['#363b40','#3b4044','#41464a','#383e44','#3f4447'][(c.col*17+c.row*13)%5];
+ let s=rect(x-.8,y-.8,14.6,14.6,col,'rx=".4" stroke="#24292d" stroke-width=".45"')+rect(x+.4,y+.4,12,.8,'#646a6b','opacity=".4"');
+ for(let j=0;j<2;j++)s+=rect(x+((c.col*13+c.row*5+j*7)%10),y+3+j*5,2.6,1,'#242a2f','opacity=".5"');
  return s;
 }
-function miningSprite(p){
- const angles=[[0,0]];for(const e of p.events.filter(e=>!e.tnt))angles.push([e.at,0],[e.hit-.10*p.scale,-65],[e.hit+.03*p.scale,55],[e.hit+.30*p.scale,0]);angles.push([p.d,0]);const swing='<animateTransform attributeName="transform" type="rotate" values="'+angles.map(v=>v[1]).join(';')+'" keyTimes="'+angles.map(v=>at(v[0],p.d)).join(';')+'" dur="'+p.d+'s" repeatCount="indefinite"/>';
- return '<g shape-rendering="crispEdges">'+rect(-6,-10,12,3,'#7ca9a1')+rect(-5,-7,10,7,'#d4a581')+rect(2,-5,2,2,'#263d48')+rect(-6,-8,12,2,'#655142')+rect(-6,0,12,7,'#3bb5b5')+rect(-8,1,3,6,'#d4a581')+rect(6,1,3,6,'#d4a581')+rect(-5,7,4,5,'#49529c')+rect(1,7,4,5,'#49529c')+rect(-5,12,4,2,'#353745')+rect(1,12,4,2,'#353745')+'<g transform="translate(7 4)"><g>'+swing+'<path d="M0 0l6-10" stroke="#b58c58" stroke-width="2"/><path d="M0 -12h10v3h-3v-1H0z" fill="#a6eaf4"/></g></g></g>';
+function pixelMiner(p){
+ const face=[[0,1]];let direction=1;for(let i=1;i<p.points.length;i++){const a=p.points[i-1],b=p.points[i];const dx=b.x-a.x;if(Math.abs(dx)>.01&&Math.sign(dx)!==direction){direction=Math.sign(dx);face.push([a.time,direction]);}}face.push([p.d,1]);const facing='<animateTransform attributeName="transform" type="scale" calcMode="discrete" values="'+face.map(v=>v[1]+' 1').join(';')+'" keyTimes="'+face.map(v=>at(v[0],p.d)).join(';')+'" dur="'+p.d+'s" repeatCount="indefinite"/>';
+ const turns=[[0,-25]];for(const e of p.swings)turns.push([e.at,-25],[e.hit-.12*p.scale,-82],[e.hit+.02*p.scale,54],[e.hit+.15*p.scale,-25]);turns.push([p.d,-25]);
+ const swing='<animateTransform attributeName="transform" type="rotate" values="'+turns.map(v=>v[1]).join(';')+'" keyTimes="'+turns.map(v=>at(v[0],p.d)).join(';')+'" dur="'+p.d+'s" repeatCount="indefinite"/>';
+ return '<g shape-rendering="crispEdges">'+facing+rect(-4,-8,8,2,'#6d5747')+rect(-4,-6,8,5,'#c99b72')+rect(1,-5,1.5,1.5,'#242e37')+rect(-4,-1,8,6,'#4faab0')+rect(-5.5,0,2,5,'#c99b72')+rect(-3.5,5,3,4,'#4d5b91')+rect(.5,5,3,4,'#4d5b91')+rect(-4,9,4,1.5,'#303a40')+rect(.5,9,4,1.5,'#303a40')+'<g transform="translate(4 1)"><g>'+swing+'<path d="M0 1l4-8" stroke="#ad8557" stroke-width="1.5"/><path d="M0-8h8v2H6v-1H0z" fill="#94e8e9"/></g></g></g>';
+}
+function timedWindow(start,end,d,fadeIn=.10,fadeOut=.12){
+ fadeIn=Math.min(fadeIn,Math.max(0,end-start)*.4);fadeOut=Math.min(fadeOut,Math.max(0,end-start)*.4);
+ return timeline('opacity',[[0,0],[Math.max(0,start),0],[Math.min(end,start+fadeIn),1],[Math.max(start+fadeIn,end-fadeOut),1],[end,0],[d,0]],d);
+}
+function moveTrack(entries,d){
+ const a=entries.slice().sort((x,y)=>x[0]-y[0]);if(a[0][0]>0)a.unshift([0,a[0][1],a[0][2]]);if(a.at(-1)[0]<d)a.push([d,a.at(-1)[1],a.at(-1)[2]]);
+ return '<animateTransform attributeName="transform" type="translate" values="'+a.map(v=>sec(v[1])+' '+sec(v[2])).join(';')+'" keyTimes="'+a.map(v=>at(v[0],d)).join(';')+'" calcMode="linear" dur="'+d+'s" repeatCount="indefinite"/>';
+}
+function countBar(events,d,total,light,label,y=181){
+ let n=0,entries=[[0,0]];for(const e of events.slice().sort((a,b)=>a.at-b.at)){entries.push([Math.max(0,e.at-.05),total?Math.min(1,n/total)*99:0]);n+=e.count;entries.push([e.at,total?Math.min(1,n/total)*99:0]);}
+ entries.push([d-.85,total?99:0],[d-.15,0],[d,0]);
+ const x=32,fg=light?'#39766c':'#7ad9c3';
+ return text(x,y-3,label,8,light?'#41505a':'#91a9b4','font-weight="bold" letter-spacing=".8"')+rect(x+112,y-9,99,7,light?'#d2e1e0':'#23323a','rx="3.5"')+'<rect x="'+(x+112)+'" y="'+(y-9)+'" width="0" height="7" rx="3.5" fill="'+fg+'">'+timeline('width',entries,d)+'</rect>'+text(x+217,y-3,total.toLocaleString('en-US')+' total',8,light?'#41505a':'#91a9b4');
 }
 function mineScene(grid,t,p,light){
- const d=p.d;
- let out=rect(X-5,Y-5,COLS*P+7,ROWS*P+9,'#242a2f','rx="2" stroke="#515b60" stroke-width="1"');
- // Original contribution days become distinct ore blocks at their original locations.
- for(const c of grid.filter(c=>!c.future)){const x=X+c.col*P,y=Y+c.row*P;out+=rect(x,y,S,S,'#1a2025','stroke="#333b3d" stroke-width=".6"')+'<g>'+oreTile(c,light)+clearCell(c.visit,d,0)+'</g>';
- if(c.level&&c.visit!=null){const color=['','#bd8d64','#e7bc50','#62d8e9','#7bf3b9'][c.level];const s=c.visit;out+='<g opacity="0">'+timeline('opacity',[[0,0],[s,0],[s+.22*p.scale,1],[Math.max(s+.24*p.scale,d-1.4),1],[d-.3,0],[d,0]],d)+'<path d="M'+cx(c)+' '+(cy(c)-4)+'l4 4-4 4-4-4z" fill="'+color+'" stroke="#d9f4e8" stroke-width=".5"/></g>';}}
- for(const e of p.events){const x=cx(e.c),y=cy(e.c),f=e.hit;
- if(e.tnt){const tx=clamp(x-15,35,930),ty=y+8;out+='<g opacity="0">'+timeline('opacity',[[0,0],[f+.35*p.scale,0],[f+.65*p.scale,1],[d-1,1],[d-.2,0],[d,0]],d)+circle(tx,ty-5,5,'#ffc46b','opacity=".12"')+rect(tx-1,ty-4,2,6,'#9d6b41')+rect(tx-2,ty-7,4,4,'#f3b54b')+rect(tx-1,ty-7,2,2,'#ffefb1')+'</g>';}
- if(e.tnt){out+='<g opacity="0">'+timeline('opacity',[[0,0],[e.at,0],[e.at+.10*p.scale,1],[f-.12*p.scale,1],[f,0],[d,0]],d)+rect(x-7,y-7,14,14,'#b74440','stroke="#e69a87" stroke-width=".75"')+rect(x-7,y-1.8,14,5,'#f8e7cc')+text(x,y+2,'TNT',4.8,'#35262a','text-anchor="middle" font-weight="bold"')+'<g opacity="0">'+rect(x-7,y-7,14,14,'#fff9e0','opacity=".85"')+anim('opacity','0;.85;0','0;.6;1',.34)+'</g></g>';
- const radius=31;out+='<g opacity="0">'+pulse(f,d,.11*p.scale,.42*p.scale)+'<path d="M'+x+' '+(y-radius)+'l7 17 18-9-8 17 20 6-20 6 8 17-18-9-7 17-7-17-18 9 8-17-20-6 20-6-8-17 18 9z" fill="#ffcf68" stroke="#fff4b4" stroke-width="2"/>'+rect(x-5,y-5,10,10,'#fff6d2')+'</g>';
- for(let j=0;j<8;j++){const a=j*Math.PI/4,dx=sec(Math.cos(a)*24),dy=sec(Math.sin(a)*16);out+='<g opacity="0">'+pulse(f,d,.12*p.scale,.54*p.scale)+'<animateTransform attributeName="transform" type="translate" values="0 0;0 0;'+dx+' '+dy+';'+dx+' '+dy+'" keyTimes="0;'+at(f,d)+';'+at(f+.66*p.scale,d)+';1" dur="'+d+'s" repeatCount="indefinite"/>'+rect(x-2,y-2,4,4,j%2?'#e8a75f':'#8c969b')+'</g>';}
- }else out+='<g opacity="0">'+pulse(f,d,.10*p.scale,.3*p.scale)+'<path d="M'+(x-7)+' '+(y-7)+'l14 14m0 -14-14 14" stroke="#b8f4fc" stroke-width="2"/></g>';
- out+='<g opacity="0">'+pulse(f,d,.10*p.scale,.5*p.scale)+text(x,y-14,'+'+e.ores.reduce((n,c)=>n+c.count,0),8,'#ffe0a0','text-anchor="middle" font-weight="bold"')+'</g>';
+ const d=p.d,oreCount=grid.filter(c=>c.level&&!c.future).reduce((n,c)=>n+c.count,0);
+ const blastFor=new Map();for(const e of p.events)for(const c of e.ores)blastFor.set(id(c),e.blast);
+ let terrain=rect(X-5,Y-5,COLS*P+8,ROWS*P+8,'#161e23','rx="3" stroke="#465058" stroke-width=".8"'),drops='',fx='';
+ for(const c of grid.filter(c=>!c.future)){
+  const x=cx(c),y=cy(c),open=p.excavation.get(id(c)),picked=p.pickups.get(id(c)),drop=c.level?caveOre(x,y,c.level):'';
+  terrain+='<g>'+mineRock(c)+clearCell(open,d,0)+'</g>';
+  if(!c.level)continue;
+  // Ore flecks stay at the date's real position until the reveal, then a distinct pickup remains.
+  const blast=blastFor.get(id(c));terrain+='<g>'+caveOre(x,y,c.level,2.3)+clearCell(blast,d,0)+'</g>';
+  if(picked!=null&&open!=null){
+   const reveal=Math.min((blast??open)+.13*p.scale,picked-.05*p.scale);
+   const hover='<animateTransform attributeName="transform" type="translate" values="0 -1;0 1;0 -1" dur="'+(1.45*p.scale)+'s" repeatCount="indefinite"/>';
+   drops+='<g data-ore="'+c.date+'" data-count="'+c.count+'" data-reveal="'+sec(reveal)+'" data-pickup="'+sec(picked)+'" opacity="0">'+timedWindow(Math.max(0,reveal),picked+.05*p.scale,d,.12*p.scale,.08*p.scale)+'<g>'+hover+circle(x,y,6,oreColors[c.level],'opacity=".09"')+drop+'</g></g>';
+   fx+='<g opacity="0">'+pulse(picked-.02*p.scale,d,.07*p.scale,.27*p.scale)+circle(x,y,6,'none','stroke="'+oreColors[c.level]+'" stroke-width="1"')+text(x,y-6,'+'+c.count,6.5,'#c8ffdd','text-anchor="middle" font-weight="bold"')+'</g>';
+  }
  }
- out+='<g opacity="0">'+motion(p)+actorVisibility(p)+miningSprite(p)+'</g>';
- return out+stageClear(p,light,'MINE CLEARED');
+ for(const e of p.events){
+  const x=cx(e.target),y=cy(e.target),b=e.blast,plant=e.plant,scale=p.scale;
+  // A game-only TNT block: place, flash, then disappear exactly as the animated blast starts.
+  fx+='<g data-bomb="1" data-plant="'+sec(plant)+'" data-blast="'+sec(b)+'" data-return="'+sec(e.returnAt)+'" data-complete="'+sec(e.complete)+'" opacity="0">'+timedWindow(plant,b,d,.10*scale,.07*scale)+rect(x-5.6,y-5.6,11.2,11.2,'#b9433c','stroke="#ffae89" stroke-width=".6"')+rect(x-5.6,y-2,11.2,4,'#f4e6c7')+text(x,y+1.1,'TNT',4.3,'#412c2c','text-anchor="middle" font-weight="bold"')+'<g opacity="0">'+rect(x-5.6,y-5.6,11.2,11.2,'#fff5d2','opacity=".65"')+anim('opacity','0;.85;0','0;.55;1',.29*scale)+'</g></g>';
+  const start=b-.025*scale,end=b+.68*scale;
+  fx+='<g opacity="0">'+pulse(start,d,.10*scale,.50*scale)+'<ellipse cx="'+x+'" cy="'+y+'" rx="5" ry="5" fill="none" stroke="#ffe8ae" stroke-width="2"><animate attributeName="rx" values="5;5;48;48" keyTimes="0;'+at(b,d)+';'+at(end,d)+';1" dur="'+d+'s" repeatCount="indefinite"/><animate attributeName="ry" values="5;5;34;34" keyTimes="0;'+at(b,d)+';'+at(end,d)+';1" dur="'+d+'s" repeatCount="indefinite"/></ellipse><path d="M'+x+' '+(y-19)+'l5 12 13-5-6 11 13 4-13 3 6 11-13-5-5 12-4-12-13 5 6-11-13-3 13-4-6-11 13 5z" fill="#ffce73" stroke="#fff4cc" stroke-width="1.6"/>'+circle(x,y,6,'#fff9df')+'</g>';
+  for(let j=0;j<9;j++){let a=j*Math.PI*2/9,dx=Math.cos(a)*(16+j%3*10),dy=Math.sin(a)*18;fx+='<g opacity="0">'+pulse(b,d,.10*scale,.57*scale)+moveTrack([[b,x,y],[b+.67*scale,x+dx,y+dy]],d)+rect(-1.5,-1.5,3,3,j%3===0?'#f4ba70':'#819197')+'</g>';}
+  // The blast exposes the contribution ore; this count summarizes the actual ore revealed.
+  fx+='<g opacity="0">'+timedWindow(b+.2*scale,b+.7*scale,d,.12*scale,.12*scale)+text(x,Math.max(Y+8,y-19),e.ores.length+' ORE',7.4,'#ffe3a0','text-anchor="middle" font-weight="bold"')+'</g>';
+  const tx=clamp(x-18,35,930),ty=y+7;
+  terrain+='<g opacity="0">'+timedWindow(b+.45*scale,d-.3,d,.15*scale,.2)+circle(tx,ty-4,6,'#ffce82','opacity=".11"')+rect(tx-1,ty-3,2,5,'#99724b')+rect(tx-1.8,ty-6,3.6,3.6,'#edb961')+rect(tx-.7,ty-5.8,1.4,1.5,'#fff1b1')+'</g>';
+ }
+ let status='';for(const e of p.events){const before=p.swings.find(s=>s.hit===e.plant)?.at??e.plant-.48*p.scale;for(const [a,b,label,color] of [[before,e.plant,'DIGGING','#a8dce7'],[e.plant,e.blast,'TNT / RETREAT','#ffc37b'],[e.blast,e.returnAt,'ORE REVEALED','#ffe2a1'],[e.returnAt,e.complete,'COLLECTING','#a1efd0']]){if(b<=a)continue;status+='<g opacity="0">'+timedWindow(Math.max(0,a),b,d,.09*p.scale,.08*p.scale)+rect(417,175,146,13,'#18232a','rx="6" stroke="'+color+'" stroke-width=".5"')+text(490,184,label,7.2,color,'text-anchor="middle" font-weight="bold" letter-spacing=".9"')+'</g>';}}
+ const collected=[...p.pickups].map(([k,v])=>({at:v,count:grid[k].count}));
+ const hud=countBar(collected,d,oreCount,light,'ORE COLLECTED',187);
+ const actor='<g opacity="0">'+motion(p)+actorVisibility(p)+pixelMiner(p)+'</g>';
+ return terrain+drops+fx+actor+hud+status+stageClear(p,light,'MINE CLEARED');
 }
-function blocksScene(grid,t,d,light){
- const rng=motionRandom(grid.motionSeed+':blocks'),active=grid.filter(c=>c.level&&!c.future),remaining=new Set(active.map(id)),groups=[];
- const adj=adjacency(grid);
- while(remaining.size){const j=[...remaining][Math.floor(rng()*remaining.size)],g=[grid[j]];remaining.delete(j);
-  const size=2+Math.floor(rng()*3);
-  while(g.length<size){const next=[...new Set(g.flatMap(c=>adj[id(c)]))].filter(k=>remaining.has(k));if(!next.length)break;const k=next[Math.floor(rng()*next.length)];remaining.delete(k);g.push(grid[k]);}groups.push(g);
- }
- let out=grid.filter(c=>!c.future).map(c=>rect(X+c.col*P,Y+c.row*P,S,S,light?'#e4e9f2':'#172034','rx="1" stroke="'+(light?'#d4ddeb':'#273550')+'" stroke-width=".6"')).join('');
- for(const [i,g] of groups.entries()){const f=(.035+i/Math.max(1,groups.length)*.70)*d,land=f+.55,reset=d-1.3;
-  let pieces=g.map(c=>{const x=X+c.col*P,y=Y+c.row*P;return rect(x,y,S,S,t.palette[c.level],'rx="1" stroke="#131a32" stroke-width=".65"')+rect(x+1,y+1,S-2,2,'#fff','opacity=".36"')+rect(x+S-3,y+3,2,S-4,'#1c2640','opacity=".25"');}).join('');
-  out+='<g opacity="0">'+timeline('opacity',[[0,0],[f,0],[f+.06,1],[reset,1],[d-.15,0],[d,0]],d)+'<animateTransform attributeName="transform" type="translate" values="0 -105;0 -105;0 0;0 0" keyTimes="0;'+at(f,d)+';'+at(land,d)+';1" calcMode="spline" keySplines="0 0 1 1;.25 .12 .65 1;0 0 1 1" dur="'+d+'s" repeatCount="indefinite"/>'+pieces+'</g>';
- }
- return '<g clip-path="url(#calendarClip)">'+out+'</g>';
+function trackBuilder(pace,speed){
+ let pos=null,time=0;const entries=[];
+ function to(x,y){if(pos){const delta=Math.hypot(x-pos[0],y-pos[1]);if(delta<.001)return;time+=delta/P*pace/speed;}pos=[x,y];entries.push([time,x,y]);}
+ function wait(s){time+=s/speed;if(pos)entries.push([time,...pos]);}
+ function until(t){if(t>time){time=t;entries.push([time,...pos]);}}
+ return {to,wait,until,entries,get time(){return time;},get pos(){return pos;}};
 }
-function factoryScene(grid,t,d,light){
- const rng=motionRandom(grid.motionSeed+':factory'),active=grid.filter(c=>c.level&&!c.future),base=178;
- let out=grid.filter(c=>!c.future).map(c=>rect(X+c.col*P,Y+c.row*P,S,S,light?'#e4e9ed':'#1d2931','rx="1.4"')).join('');
- for(let i=0;i<7;i++){const x=X+i*8*P,end=Math.min(X+(i+1)*8*P-4,X+COLS*P-5),w=end-x;if(w<=0)continue;const machine=end-17;
-  out+=rect(x,base-3,w,8,'#45525b','rx="2" stroke="#73818a" stroke-width=".6"')+'<path d="M'+x+' '+(base+1)+'H'+end+'" stroke="#e0c57a" stroke-width="1.4" stroke-dasharray="4 5"><animate attributeName="stroke-dashoffset" from="0" to="-9" dur=".46s" repeatCount="indefinite"/></path>'+rect(machine,base-14,17,19,'#63747e','rx="2" stroke="#a5b5b8" stroke-width=".8"')+rect(machine+3,base-9,11,8,'#27363d','rx="1"')+'<g>'+circle(machine+13,base-11,1.5,'#f6cb67')+anim('opacity','.35;1;.35','0;.5;1',1.6,'begin="-'+i*.17+'s"')+'</g>';
+function logisticsPlan(grid,speed){
+ const rng=motionRandom(grid.motionSeed+':robot-fleet'),districts=[],deliveries=[];
+ const baseY=178;
+ for(let start=0;start<COLS;start+=5){
+  const end=Math.min(COLS-1,start+4),x=X+(end+1)*P-1.8,dock=x-9.2;
+  const cells=grid.filter(c=>c.col>=start&&c.col<=end&&c.level&&!c.future);
+  const robot=trackBuilder(.16,speed),lift=[],trips=[];
+  robot.to(dock,baseY-7);robot.wait(.3+rng()*1.4);lift.push([0,x,baseY]);
+  const remaining=cells.slice();let ly=baseY,liftReady=0;
+  while(remaining.length){
+   const [px,py]=robot.pos;
+   const ranked=remaining.map(c=>({c,score:Math.abs(cx(c)-px)+Math.abs(cy(c)-py)*.72+rng()*P*1.25})).sort((a,b)=>a.score-b.score);
+   const c=ranked[0].c;remaining.splice(remaining.indexOf(c),1);
+   const y=cy(c);
+   robot.to(dock,y);robot.to(cx(c),y);robot.wait(.22);const pickup=robot.time;
+   robot.to(dock,y);const atDock=robot.time;
+   const liftStart=Math.max(liftReady,atDock-.4/speed),arrive=liftStart+(Math.abs(ly-y)*.007+.20)/speed;
+   lift.push([liftStart,x,ly],[arrive,x,y]);
+   robot.until(Math.max(atDock,arrive));robot.wait(.19);const load=robot.time;
+   robot.wait(.14);const descend=robot.time;
+   const unload=descend+(Math.abs(baseY-y)*.009+.25)/speed;
+   lift.push([load,x,y],[descend,x,y],[unload,x,baseY],[unload+.24/speed,x,baseY]);
+   const delivered=unload+.24/speed;liftReady=delivered;ly=baseY;
+   trips.push({c,pickup,atDock,load,descend,unload,delivered,x,dock,y,baseY});
+   deliveries.push({at:delivered,count:c.count});
+   // The bot immediately starts its next trip while its elevator is unloading.
+  }
+  robot.to(dock,baseY-7);districts.push({x,dock,robot,lift,trips,baseY});
  }
- for(const c of active){const x=cx(c),y=cy(c),machine=Math.min(X+(Math.floor(c.col/8)+1)*8*P-15,X+COLS*P-16),f=.06*d+rng()*.62*d,fall=.65+(c.row<3?.3:0),belt=.65+Math.abs(machine-x)/90,hit=f+fall+belt;
- const crate=rect(-5,-5,10,10,t.palette[c.level],'rx="1" stroke="#d9c192" stroke-width=".5"')+rect(-1,-5,2,10,'#e9d09a','opacity=".72"')+rect(-5,-1,10,2,'#e9d09a','opacity=".5"');
- out+='<g>'+rect(x-5,y-5,10,10,t.palette[c.level],'rx="1" stroke="#b7a471" stroke-width=".5"')+clearCell(f,d,0)+'</g>';
- out+='<g opacity="0">'+timeline('opacity',[[0,0],[f,0],[f+.08,1],[hit-.08,1],[hit,0],[d,0]],d)+'<animateMotion path="M'+x+' '+y+' L'+x+' '+base+' L'+machine+' '+base+'" keyPoints="0;0;1;1" keyTimes="0;'+at(f,d)+';'+at(hit,d)+';1" calcMode="linear" dur="'+d+'s" repeatCount="indefinite"/>'+crate+'</g>';
- }
- return out;
+ const end=Math.max(5,...districts.map(q=>q.robot.time),...deliveries.map(q=>q.at));
+ return {districts,deliveries,d:sec(end+3/speed),speed};
 }
+function robotSprite(color){
+ return '<g shape-rendering="crispEdges">'+rect(-4.7,-4.8,9.4,8.5,'#293a48','rx="1.3" stroke="'+color+'" stroke-width=".65"')+rect(-3.4,-3.8,6.8,4,'#b2d9e4','rx=".9"')+rect(-2.4,-3,1.6,1.6,'#162b38')+rect(.8,-3,1.6,1.6,'#162b38')+rect(-3,1.2,6,1.3,color,'rx=".5"')+rect(-5,3,3,2.6,'#748998','rx=".5"')+rect(2,3,3,2.6,'#748998','rx=".5"')+'<path d="M0-4.8v-2.3" stroke="'+color+'" stroke-width=".8"/>'+circle(0,-7.5,.9,color)+'</g>';
+}
+function packageSprite(color){
+ return rect(-3.8,-3.6,7.6,7.2,color,'rx=".65" stroke="#f1d69c" stroke-width=".55"')+rect(-.7,-3.6,1.4,7.2,'#ffe8bc','opacity=".7"')+rect(-3.6,-.7,7.2,1.4,'#ffe8bc','opacity=".55"');
+}
+function factoryScene(grid,t,options,light){
+ const speed=clamp(Number(options.speed)||1,.5,2),p=logisticsPlan(grid,speed),d=p.d,total=grid.filter(c=>c.level&&!c.future).reduce((n,c)=>n+c.count,0);
+ const floor=light?'#e4e9ef':'#1b2832',rail=light?'#7997a5':'#698c9f',mint='#90d9df';
+ let base=rect(X-5,Y-5,COLS*P+9,ROWS*P+10,light?'#f1f5f6':'#111b24','rx="3" stroke="'+rail+'" stroke-width=".6"'),crates='',machinery='',bots='',payloads='';
+ for(const c of grid.filter(c=>!c.future))base+=rect(X+c.col*P,Y+c.row*P,S,S,floor,'rx="1.5" stroke="'+(light?'#d7e0e7':'#2a3a46')+'" stroke-width=".5"');
+ for(const [i,q] of p.districts.entries()){
+  const x=q.x,baseY=q.baseY,color=['#8ed5df','#9ce3ac','#f4c47d','#b5a7f3'][i%4];
+  base+='<path d="M'+(x-4.4)+' 46V181M'+(x+4.4)+' 46V181" stroke="'+rail+'" stroke-width="1.05" opacity=".85"/><path d="M'+x+' 48V179" stroke="'+rail+'" stroke-dasharray="2 5" stroke-width=".6" opacity=".65"/>';
+  base+=rect(x-8,baseY+1,16,7,light?'#c2d6df':'#263a45','rx="1.2" stroke="'+rail+'" stroke-width=".6"')+rect(x-6,baseY+3,12,2,color,'opacity=".55" rx=".5"');
+  machinery+='<g data-lift="'+i+'">'+moveTrack(q.lift,d)+rect(-5.8,-5.2,11.6,9.5,light?'#bdd2dc':'#3a5667','rx="1.2" stroke="'+color+'" stroke-width=".8"')+rect(-4,-3.6,8,5.1,light?'#ebf2f5':'#1a2d39','rx=".5"')+rect(-6,2.2,12,2.2,color,'rx=".5"')+circle(4,-4.1,.8,'#ecffce')+'</g>';
+  bots+='<g data-robot="'+i+'">'+moveTrack(q.robot.entries,d)+robotSprite(color)+'</g>';
+  for(const trip of q.trips){
+   const c=trip.c,y=trip.y,x0=cx(c),x1=trip.dock,x2=trip.x,col=t.palette[c.level],s=1/speed;
+   crates+='<g transform="translate('+x0+' '+y+')">'+packageSprite(col)+clearCell(trip.pickup,d,0)+'</g>';
+   // The carried package follows the exact robot return track, transfers to the platform, then rides it to the depot.
+   payloads+='<g data-package="'+c.date+'" data-count="'+c.count+'" data-pickup="'+sec(trip.pickup)+'" data-load="'+sec(trip.load)+'" data-delivery="'+sec(trip.delivered)+'" opacity="0">'+timedWindow(trip.pickup,trip.delivered,d,.07*s,.07*s)+moveTrack([[trip.pickup,x0,y-6],[trip.atDock,x1,y-6],[trip.load-.19*s,x1,y-6],[trip.load,x2,y-1],[trip.descend,x2,y-1],[trip.unload,x2,trip.baseY-1],[trip.delivered,x2,trip.baseY+4]],d)+packageSprite(col)+'</g>';
+   machinery+='<g opacity="0">'+pulse(trip.delivered-.07*s,d,.06*s,.24*s)+rect(x-7,baseY+2,14,3,color,'rx="1"')+'</g>';
+  }
+ }
+ return {dur:d,fx:base+crates+machinery+bots+payloads+countBar(p.deliveries,d,total,light,'CARGO DELIVERED',198),ownGrid:true};
+}
+
 function makeScene(grid,key,t,options,light){
  const speed=clamp(Number(options.speed)||1,.5,2);
  if(key==='snake'||key==='muncher'){const p=walkPlan(grid,key,speed);return {dur:p.d,fx:key==='snake'?snakeScene(grid,t,p,light):muncherScene(grid,t,p,light),ownGrid:true};}
  if(key==='knight'){const p=knightPlan(grid,speed);return {dur:p.d,fx:knightScene(grid,t,p,light),ownGrid:true};}
- if(key==='miner'){const p=minerPlan(grid,speed);return {dur:p.d,fx:mineScene(grid,t,p,light),ownGrid:true};}
+ if(key==='miner'){const p=minePlan(grid,speed);return {dur:p.d,fx:mineScene(grid,t,p,light),ownGrid:true};}
  const dur=duration(t,options);
- if(key==='blocks')return {dur,fx:blocksScene(grid,t,dur,light),ownGrid:true};
- if(key==='factory')return {dur,fx:factoryScene(grid,t,dur,light),ownGrid:true};
+ if(key==='factory')return factoryScene(grid,t,options,light);
  const rng=motionRandom(grid.motionSeed+':'+key);
  if(key==='garden')for(const c of grid)c.visit=.035+rng()*.73;
  if(key==='singularity')for(const c of grid)c.visit=.025+rng()*.235;

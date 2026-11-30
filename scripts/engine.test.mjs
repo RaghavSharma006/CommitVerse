@@ -12,7 +12,7 @@ test('empty or malformed data rejected',()=>assert.throws(()=>normalizeData([]))
 
 const getRoute=(svg)=>[...svg.matchAll(/<animateMotion path="([^"]+)"/g)].map(m=>m[1]).sort((a,b)=>b.length-a.length)[0];
 const durationOf=s=>Number(s.match(/data-duration="([0-9.]+)"/)[1]);
-test('eight themes; retired themes excluded',()=>assert.deepEqual(Object.keys(THEMES),['snake','muncher','knight','miner','blocks','factory','garden','singularity']));
+test('seven themes; retired themes excluded',()=>assert.deepEqual(Object.keys(THEMES),['snake','muncher','knight','miner','factory','garden','singularity']));
 for(const theme of ['snake','muncher'])test(theme+' visits all active days in four directions and moves slowly',()=>{
  const svg=renderSVG(data,{theme,seed:'test'}),path=getRoute(svg);
  const points=[...path.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map(m=>[+m[1],+m[2]]);
@@ -32,3 +32,21 @@ test('miner stages TNT, ore and explosions; knight pauses and swings',()=>{const
 test('all themes respond to shuffle seed',()=>{for(const theme of Object.keys(THEMES)){assert.notEqual(renderSVG(data,{theme,seed:'1'}),renderSVG(data,{theme,seed:'2'}));assert.equal(renderSVG(data,{theme,seed:'1'}),renderSVG(data,{theme,seed:'1'}));}});
 test('all animation keyTimes are ordered and bounded at supported speeds',()=>{for(const theme of Object.keys(THEMES))for(const speed of [.5,1,2]){const s=renderSVG(data,{theme,seed:'42',speed});assert.ok(Number.isFinite(durationOf(s)));for(const match of s.matchAll(/keyTimes="([^"]+)"/g)){const times=match[1].split(';').map(Number);assert.equal(times[0],0);assert.equal(times.at(-1),1);assert.ok(times.every((v,i)=>Number.isFinite(v)&&v>=0&&v<=1&&(!i||v>=times[i-1])),theme+' '+match[1]);}}});
 test('sparse and maximum-density calendars render safely',()=>{const sparse=data.map((c,i)=>({...c,count:i===30?1:0,level:i===30?1:0})),dense=data.map(c=>({...c,count:40,level:4}));for(const theme of Object.keys(THEMES))for(const raw of [sparse,dense]){const s=renderSVG(raw,{theme});assert.doesNotMatch(s,/NaN|undefined|Infinity/);assert.ok(s.length<1200000);}});
+
+test('robot logistics: eleven working lifts and every contribution is carried and delivered exactly once',()=>{
+ for(const speed of [.5,1,2]){const svg=renderSVG(data,{theme:'factory',seed:'robot-test',speed});
+ const deliveries=[...svg.matchAll(/data-package="([^"]+)" data-count="(\d+)" data-pickup="([^"]+)" data-load="([^"]+)" data-delivery="([^"]+)"/g)];
+ const expected=normalizeData(data).filter(c=>c.level&&!c.future);
+ assert.equal((svg.match(/data-robot="/g)||[]).length,11);assert.equal((svg.match(/data-lift="/g)||[]).length,11);
+ assert.equal(deliveries.length,expected.length);assert.deepEqual(deliveries.map(m=>m[1]).sort(),expected.map(c=>c.date).sort());
+ assert.equal(deliveries.reduce((sum,m)=>sum+Number(m[2]),0),expected.reduce((sum,c)=>sum+c.count,0));
+ for(const m of deliveries)assert.ok(+m[3]<+m[4]&&+m[4]<+m[5]&&+m[5]<durationOf(svg),m[0]);
+ }
+});
+test('strip mine: every ore is collected after its reveal, and the miner returns after each blast',()=>{
+ for(const speed of [.5,1,2]){const svg=renderSVG(data,{theme:'miner',seed:'mine-test',speed}),ores=[...svg.matchAll(/data-ore="([^"]+)" data-count="(\d+)" data-reveal="([^"]+)" data-pickup="([^"]+)"/g)],bombs=[...svg.matchAll(/data-bomb="1" data-plant="([^"]+)" data-blast="([^"]+)" data-return="([^"]+)" data-complete="([^"]+)"/g)],expected=normalizeData(data).filter(c=>c.level&&!c.future);
+ assert.equal(ores.length,expected.length);assert.deepEqual(ores.map(m=>m[1]).sort(),expected.map(c=>c.date).sort());assert.equal(ores.reduce((n,m)=>n+Number(m[2]),0),expected.reduce((n,c)=>n+c.count,0));
+ for(const m of ores)assert.ok(+m[3]<+m[4]&&+m[4]<durationOf(svg),m[0]);
+ assert.ok(bombs.length>0);for(const m of bombs)assert.ok(+m[1]<+m[2]&&+m[2]<+m[3]&&+m[3]<+m[4],m[0]);
+ }
+});

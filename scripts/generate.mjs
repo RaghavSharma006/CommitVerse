@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { THEMES, renderSVG, sampleData } from '../src/engine.mjs';
 const {values:o}=parseArgs({options:{username:{type:'string'},theme:{type:'string',default:'all'},mode:{type:'string',default:'dark'},speed:{type:'string',default:'1'},seed:{type:'string',default:'default'},out:{type:'string',default:'assets/commitverse'},data:{type:'string'},sample:{type:'boolean'},help:{type:'boolean'},'no-frame':{type:'boolean'}}});
-if(o.help){console.log('node scripts/generate.mjs --username USER --theme all|snake|muncher|knight|miner|blocks|factory|garden|singularity --mode dark|light --speed 0.5..2 [--seed STRING] --out assets/commitverse [--data file.json | --sample] [--no-frame]');process.exit(0);}
+if(o.help){console.log('node scripts/generate.mjs --username USER --theme all|snake|muncher|knight|miner|factory|garden|singularity --mode dark|light --speed 0.5..2 [--seed STRING] --out assets/commitverse [--data file.json | --sample] [--no-frame]');process.exit(0);}
 const user=o.username||process.env.GITHUB_REPOSITORY_OWNER;
 if(!o.sample&&!o.data&&(!user||!/^[a-z\d](?:[a-z\d-]{0,38})$/i.test(user)))throw Error('Specify a valid GitHub username.');
 const themes=o.theme==='all'?Object.keys(THEMES):o.theme.split(',');
