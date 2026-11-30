@@ -1,5 +1,11 @@
 # CommitVerse
 
+[**Open the live animation studio →**](https://raghavsharma006.github.io/CommitVerse/)
+
+## V2 — Living worlds
+
+Nine SVG animation styles, now with unique seeded paths, four-direction character movement, synchronized impacts, looping curved railway, randomized skyline construction, independent fireflies, varied digital rain and a layered black-hole effect. Click **Shuffle motion** to generate a new layout, or **Full screen** to record a clean preview. Replay, downloads, and the installation kit retain the chosen seed. Use `--seed STRING` with the command-line generator for reproducible animation patterns. The SVGs are animations, not interactive games.
+
 **Make your commits come alive.** A standalone GitHub profile animation studio that turns a contribution calendar into nine animated SVG worlds. Generated SVGs contain no JavaScript, external images, or remote fonts. They are intended for GitHub README embeds; they are animations, not interactive games.
 
 ## Open the studio
@@ -12,15 +18,15 @@ Choose a theme, canvas, speed, and border. Preview the result, download the sele
 
 | Theme | Animation | Sample |
 | --- | --- | --- |
-| Classic Snake | A snake visits contribution cells | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/) |
-| Commit Muncher | An arcade explorer chomps pellets while ghosts follow | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/) |
-| Commit Knight | A knight traverses the calendar with a swinging sword | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/) |
-| Commit Miner | A prospector mines cells into gems | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/) |
-| Commit City | Weekly contribution totals raise a skyline | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/) |
-| Commit Express | A train travels across the year and cargo drops from active cells | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/) |
-| Commit Garden | Active days grow into plants and flowers | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/) |
-| Commit Matrix | Contribution columns turn into digital rain | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/) |
-| Commit Singularity | Contribution particles spiral toward a black hole | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/) |
+| Classic Snake | A snake hunts commits along a winding, four-direction path | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/?theme=snake) |
+| Commit Muncher | An arcade explorer chomps pellets while ghosts follow | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/?theme=muncher) |
+| Commit Knight | A knight traverses the calendar with a swinging sword | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/?theme=knight) |
+| Commit Miner | A prospector mines cells into gems | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/?theme=miner) |
+| Commit City | Weekly contribution totals raise a skyline | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/?theme=city) |
+| Commit Express | A train follows curved rails past illuminated stations | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/?theme=express) |
+| Commit Garden | Active days bloom in scattered waves with drifting fireflies | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/?theme=garden) |
+| Commit Matrix | Contribution columns turn into digital rain | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/?theme=matrix) |
+| Commit Singularity | Contribution particles spiral toward a black hole | [Preview in studio](https://raghavsharma006.github.io/CommitVerse/?theme=singularity) |
 
 The existing personal rocket-versus-asteroids design is intentionally not included.
 
@@ -55,7 +61,7 @@ node scripts/generate.mjs --theme garden --data contributions.json --out assets/
 
 The browser sends only the username to the third-party public service `github-contributions-api.jogruber.de`; no token is requested. It can fail or be rate limited. Offline sample and JSON import still work. The CLI first attempts GitHub's GraphQL API when `CONTRIBUTION_TOKEN` or `GITHUB_TOKEN` is available, then falls back to the same public service. Never paste a token into the studio, put it in source code, or commit it. The workflow uses repository secrets. Private contribution visibility depends on GitHub permissions and settings; generated public SVGs should never disclose information you want to keep private.
 
-The studio and exports were checked in Chromium using sample data and mocked API responses. The live endpoint and GitHub-hosted workflow execution require verification after publishing. SVG animation rendering can vary by browser and GitHub's image proxy. Test the embed on the real profile before announcing it.
+The original studio was checked in Chromium using sample data and mocked API responses; V2 passes automated renderer, route, XML and JavaScript syntax checks. V2 live browser motion still needs visual verification. The live endpoint and GitHub-hosted workflow execution require verification after publishing. SVG animation rendering can vary by browser and GitHub's image proxy. Test the embed on the real profile before announcing it.
 
 ## Project layout
 
