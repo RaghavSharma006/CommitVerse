@@ -20,7 +20,7 @@ Use **Shuffle motion** for reproducible new layouts, **Full screen** for recordi
 
 Open `index.html` in a browser, or serve it from any static host. No build, server, sign-in, or npm dependencies are required. The studio starts with clearly labeled sample data. Enter a public GitHub username and select **Load** to request actual contribution data. You can also import a contribution JSON file and work offline.
 
-Choose a theme, canvas, speed, and border. Preview the result, download the selected SVG, export all seven SVGs as a ZIP, or download a personalized setup kit. The setup kit includes the generator, a workflow, and Markdown instructions.
+Choose a theme, canvas, speed, and border. Preview the result, download the selected SVG, export all seven SVGs as a ZIP, or copy a personalized single-file GitHub Actions workflow and its README Markdown. The workflow fetches the pinned generator automatically.
 
 ## Seven worlds
 
@@ -34,18 +34,23 @@ Choose a theme, canvas, speed, and border. Preview the result, download the sele
 | Commit Garden | Scattered blooms and fireflies | [Open](https://raghavsharma006.github.io/CommitVerse/?theme=garden) |
 | Commit Singularity | Contribution particles spiral toward a black hole | [Open](https://raghavsharma006.github.io/CommitVerse/?theme=singularity) |
 
-## Install on GitHub
+## Install on GitHub (automatic daily updates)
 
 1. Create a public profile repository named exactly after your GitHub username, with a `README.md`.
-2. In the studio, select a theme and click **Download setup kit**. Extract the archive into your profile repository, retaining the paths, including `.github/workflows/commitverse.yml`. Commit and push those files.
-3. Go to your repository's **Actions** tab, enable workflows if necessary, select **Update CommitVerse animations**, and use **Run workflow**. The workflow requires repository write permissions. If necessary, check Settings → Actions → General → Workflow permissions and your organization's rules.
-4. After a successful run, insert the generated Markdown into your profile README, for example:
+2. Open the [studio](https://banners.ravero.org), choose a theme, and find **Automatic daily updates**. Click **Copy workflow YAML**.
+3. In your profile repository, open **Actions → New workflow → set up a workflow yourself**. Name the file `commitverse.yml` under `.github/workflows/`, replace the default editor contents with the copied YAML, and commit to your default branch. No source folders or ZIP are required.
+4. In **Actions**, select **Update CommitVerse animations → Run workflow** and start a new run. If needed, enable workflows and ensure the workflow can write to the repository under Settings → Actions → General and branch protection rules.
+5. After the first successful run, paste the studio's **Copy README Markdown** into your profile README. For example:
 
 ```md
 ![Classic Snake](./assets/commitverse/snake.svg)
 ```
 
-The provided schedule requests an update daily at 02:23 UTC. GitHub may delay scheduled jobs and may disable them on inactive repositories. No sample data is substituted if live retrieval fails. You can also manually upload a downloaded SVG at the path above, with no workflow; it will animate, but the calendar data will remain unchanged until you replace it.
+The workflow automatically uses the repository owner's username and fetches the generator from a pinned public CommitVerse revision. It requests a daily run at 02:23 UTC; GitHub may delay runs or disable schedules in inactive repositories. No sample data is substituted if live retrieval fails.
+
+**Upgrading an old ZIP installation:** Replace the entire existing `.github/workflows/commitverse.yml` with the new YAML. Commit and manually start a new run; nested or missing generator folders no longer cause MODULE_NOT_FOUND.
+
+**Static alternative:** Download the SVG and upload it beside README.md, then embed it with `![Classic Snake](./snake.svg)`. The SVG animates but the contribution calendar is a snapshot and does not automatically refresh.
 
 ## CLI
 
@@ -75,7 +80,7 @@ The original studio was checked in Chromium using sample data and mocked API res
 - `scripts/build.mjs` — embeds the engine and setup files into the HTML
 - `scripts/generate.mjs` — command-line and CI generator
 - `scripts/engine.test.mjs` — automated unit tests
-- `templates/commitverse.yml` — daily generation workflow included in each downloaded setup kit
+- `templates/commitverse.yml` — single-file daily generation workflow copied or downloaded from the studio
 - `npm run demo` — generate seven animated sample SVGs into `examples/`
 
 No public license has been selected yet. Choose a license before releasing the source as an open-source project.
