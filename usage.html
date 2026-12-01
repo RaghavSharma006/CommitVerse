@@ -6,9 +6,8 @@
 <header><strong>CommitVerse / Usage</strong><a href="./">Back to studio →</a></header>
 <main><h1>Animation usage</h1><p class="lede">How many public GitHub profiles display each CommitVerse animation.</p>
 <section class="panel"><div class="muted">Unique public profiles detected</div><div class="total" id="profiles">—</div><div id="status" class="status" role="status">Loading the latest usage snapshot…</div></section>
-<section class="panel" id="heartbeatPanel"><h2>Automatic installations · active in last 7 days</h2><div class="total" id="heartbeatTotal">—</div><div id="heartbeatStatus" class="status" role="status">Daily heartbeat service is not connected yet.</div><div id="heartbeatThemes"></div><p class="note">Opt-in automatic installations only, verified using GitHub Actions identity. This measures recent successful generation, not README impressions. Do not add these counts to public search totals; they can overlap.</p></section>
-<section class="panel"><h2>By animation · public README search</h2><div id="themes"></div><p class="note">A profile can use multiple animations, so the seven counts can add up to more than the unique profile total.</p></section>
-<p class="note">Updated daily from public GitHub search. Counts are estimates of indexed profile READMEs with verified SVG embeds, not downloads, previews, page views, or private installations. Search may miss recent or renamed installations. The public README scan uses no visitor tracking. SVGs never send network requests; automatic heartbeats are a separate, opt-in feature.</p>
+<section class="panel"><h2>By animation</h2><div id="themes"></div><p class="note">A profile can use multiple animations, so the seven counts can add up to more than the unique profile total.</p></section>
+<p class="note">Updated daily from public GitHub search. Counts are estimates of indexed profile READMEs with verified SVG embeds, not downloads, previews, page views, or private installations. Search may miss recent or renamed installations. No visitor tracking, personal data collection, or tracking pixels are added to SVGs.</p>
 <p class="note"><a href="https://github.com/RaghavSharma006/CommitVerse/blob/main/usage.json">View aggregate data</a> · <a href="https://github.com/RaghavSharma006/CommitVerse/actions/workflows/usage.yml">Scan history</a></p></main>
 <script>
 const themes={snake:'Classic Snake',muncher:'Commit Muncher',knight:'Commit Knight',miner:'Strip Mine',factory:'Robot Logistics',garden:'Commit Garden',singularity:'Commit Singularity'};
@@ -42,22 +41,4 @@ async function load(){
   }catch{status.textContent='Usage data is currently unavailable. Try again later.';}
 }
 load();
-async function loadHeartbeats(){
- const status=document.getElementById('heartbeatStatus');
- try{
-  const config=await fetch('./heartbeat-config.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();});
-  if(!config.endpoint)return;
-  const url=new URL(config.endpoint);
-  if(url.protocol!=='https:'||url.pathname!=='/heartbeat')throw Error();
-  url.pathname='/stats';
-  const data=await fetch(url,{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();});
-  if(!Number.isSafeInteger(data.installations)||data.installations<0||!Object.keys(themes).every(k=>Number.isSafeInteger(data.themes?.[k])&&data.themes[k]>=0&&data.themes[k]<=data.installations))throw Error();
-  const fmt=new Intl.NumberFormat();
-  document.getElementById('heartbeatTotal').textContent=fmt.format(data.installations);
-  const list=document.getElementById('heartbeatThemes');
-  for(const [k,name] of Object.entries(themes)){const row=document.createElement('div');row.className='row label';const label=document.createElement('span');label.textContent=name;const value=document.createElement('span');value.className='value';value.textContent=fmt.format(data.themes[k]);row.append(label,value);list.append(row);}
-  status.textContent='Updated '+new Date(data.updatedAt).toLocaleString()+' · Active within 7 days';
- }catch{status.textContent='Daily heartbeat statistics unavailable.';}
-}
-loadHeartbeats();
 </script></body></html>
