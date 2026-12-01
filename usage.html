@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#141516"><title>CommitVerse — Usage statistics</title>
+<style>
+:root{color-scheme:dark;--bg:#141516;--panel:#1a1c1e;--line:#303437;--text:#eef0ee;--sub:#b4b9b6;--mint:#83dba0}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:var(--text)}header{border-bottom:1px solid var(--line);padding:16px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}header strong{font-weight:600;letter-spacing:-.2px}header a{color:var(--sub);text-decoration:none}main{max-width:780px;margin:0 auto;padding:42px 24px 64px}h1{font-size:32px;font-weight:500;letter-spacing:-.8px;line-height:1.2;margin:0 0 8px}h2{font-size:16px;font-weight:600;margin:0 0 14px}.lede,.muted{color:var(--sub)}.panel{margin-top:24px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}.total{font-size:48px;font-weight:500;letter-spacing:-2px;line-height:1.2;font-variant-numeric:tabular-nums;margin:8px 0}.row{padding:14px 0;border-top:1px solid var(--line)}.row:first-of-type{border:0}.label{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.label a{text-decoration:none}.label a:hover{text-decoration:underline}.value{font-variant-numeric:tabular-nums}.track{height:5px;background:#303437;border-radius:3px;margin-top:9px;overflow:hidden}.fill{height:100%;background:var(--mint);width:0%}.note{font-size:13px;color:var(--sub);margin:18px 0 0}.status{margin-top:16px;color:var(--sub);font-size:13px}@media(max-width:480px){main{padding:28px 16px 40px}header{padding:12px 16px}.panel{padding:16px}}
+</style></head><body>
+<header><strong>CommitVerse / Usage</strong><a href="./">Back to studio →</a></header>
+<main><h1>Animation usage</h1><p class="lede">How many public GitHub profiles display each CommitVerse animation.</p>
+<section class="panel"><div class="muted">Unique public profiles detected</div><div class="total" id="profiles">—</div><div id="status" class="status" role="status">Loading the latest usage snapshot…</div></section>
+<section class="panel"><h2>By animation</h2><div id="themes"></div><p class="note">A profile can use multiple animations, so the seven counts can add up to more than the unique profile total.</p></section>
+<p class="note">Updated daily from public GitHub search. Counts are estimates of indexed profile READMEs with verified SVG embeds, not downloads, previews, page views, or private installations. Search may miss recent or renamed installations. No visitor tracking, personal data collection, or tracking pixels are added to SVGs.</p>
+<p class="note"><a href="https://github.com/RaghavSharma006/CommitVerse/blob/main/usage.json">View aggregate data</a> · <a href="https://github.com/RaghavSharma006/CommitVerse/actions/workflows/usage.yml">Scan history</a></p></main>
+<script>
+const themes={snake:'Classic Snake',muncher:'Commit Muncher',knight:'Commit Knight',miner:'Strip Mine',factory:'Robot Logistics',garden:'Commit Garden',singularity:'Commit Singularity'};
+const root=document.getElementById('themes'), rows={};
+for(const [key,name] of Object.entries(themes)){
+  const row=document.createElement('div');row.className='row';
+  const label=document.createElement('div');label.className='label';
+  const link=document.createElement('a');link.href='./?theme='+key;link.textContent=name;
+  const value=document.createElement('span');value.className='value';value.textContent='—';
+  const track=document.createElement('div');track.className='track';track.setAttribute('aria-hidden','true');
+  const fill=document.createElement('div');fill.className='fill';track.append(fill);
+  label.append(link,value);row.append(label,track);root.append(row);rows[key]={value,fill};
+}
+async function load(){
+  const status=document.getElementById('status');
+  try{
+    // Read the latest raw snapshot: Actions bot pushes may not rebuild GitHub Pages.
+    const url='https://raw.githubusercontent.com/RaghavSharma006/CommitVerse/main/usage.json';
+    let response;
+    try{response=await fetch(url,{cache:'no-store'});if(!response.ok)throw Error('Unavailable');}
+    catch{response=await fetch('./usage.json',{cache:'no-store'});}
+    if(!response.ok)throw Error('Unavailable');
+    const data=await response.json();
+    if(data.status!=='ready'){status.textContent='First public usage scan has not completed yet.';return;}
+    if(!Number.isSafeInteger(data.profiles)||data.profiles<0||!Object.keys(themes).every(k=>Number.isSafeInteger(data.themes?.[k])&&data.themes[k]>=0&&data.themes[k]<=data.profiles))throw Error('Invalid snapshot');
+    const n=new Intl.NumberFormat();document.getElementById('profiles').textContent=n.format(data.profiles);
+    for(const [key,row] of Object.entries(rows)){const count=data.themes[key];row.value.textContent=n.format(count);row.fill.style.width=(data.profiles?100*count/data.profiles:0)+'%';}
+    const date=new Date(data.updatedAt);if(!Number.isFinite(date.getTime()))throw Error('Invalid timestamp');
+    const stale=Date.now()-date.getTime()>48*3600*1000;
+    status.textContent='Last scan: '+date.toLocaleString()+(data.partial?' · Partial search results':'')+(stale?' · Snapshot is older than 48 hours':'');
+  }catch{status.textContent='Usage data is currently unavailable. Try again later.';}
+}
+load();
+</script></body></html>

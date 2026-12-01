@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "status": "pending",
+  "updatedAt": null,
+  "profiles": null,
+  "themes": {
+    "snake": null,
+    "muncher": null,
+    "knight": null,
+    "miner": null,
+    "factory": null,
+    "garden": null,
+    "singularity": null
+  },
+  "partial": false,
+  "method": "Public indexed profile READMEs with verified CommitVerse SVG embeds"
+}

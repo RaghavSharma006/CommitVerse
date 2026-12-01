@@ -84,3 +84,9 @@ The original studio was checked in Chromium using sample data and mocked API res
 - `npm run demo` — generate seven animated sample SVGs into `examples/`
 
 No public license has been selected yet. Choose a license before releasing the source as an open-source project.
+
+## Public installation statistics
+
+Open [Usage statistics](https://banners.ravero.org/usage.html) to see estimated unique public profiles and counts by animation. The daily [usage workflow](.github/workflows/usage.yml) searches indexed public profile READMEs and verifies referenced SVGs using recognizable renderer metadata. Only aggregate counts are published in [usage.json](usage.json). Copied Markdown includes a removable CommitVerse attribution comment to improve discovery. SVGs remain self-contained; no telemetry, tracking pixels, or visitor identifiers are added.
+
+Counts are lower-bound estimates: private repositories, unindexed or recently changed profiles, renamed/unrecognized references, and GitHub search limits can cause undercounting. A profile may use several themes. An unsuccessful scan preserves the last successful snapshot; the page shows its timestamp and flags stale or partial results. The workflow uses its GitHub token; if GitHub restricts global public code search for the workflow token, a separately configured read-only public-repository search token named `COMMITVERSE_SEARCH_TOKEN` can be used. Never expose it in the website or commit it to the repository.
