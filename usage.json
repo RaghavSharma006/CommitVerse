@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "status": "pending",
-  "updatedAt": null,
-  "profiles": null,
+  "status": "ready",
+  "updatedAt": "2026-12-01T23:27:08.803Z",
+  "profiles": 0,
   "themes": {
-    "snake": null,
-    "muncher": null,
-    "knight": null,
-    "miner": null,
-    "factory": null,
-    "garden": null,
-    "singularity": null
+    "snake": 0,
+    "muncher": 0,
+    "knight": 0,
+    "miner": 0,
+    "factory": 0,
+    "garden": 0,
+    "singularity": 0
   },
   "partial": false,
   "method": "Public indexed profile READMEs with verified CommitVerse SVG embeds"

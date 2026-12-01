@@ -110,7 +110,7 @@ async function fetchWithRetry(url, options, allowMissing = false) {
       const reset = Number(response.headers.get('x-ratelimit-reset')) || 0;
       const wait = Math.max(3000 * (attempt + 1), retry * 1000,
         response.headers.get('x-ratelimit-remaining') === '0' ? reset * 1000 - Date.now() + 2000 : 0);
-      if (wait > 90000) throw Error('GitHub rate limit exceeds scan retry window');
+      if (wait > 90000) throw Error('GitHub code search is unavailable for the current token or its rate limit exceeds the retry window. Configure a read-only COMMITVERSE_SEARCH_TOKEN in repository Actions secrets and rerun the scan.');
       await pause(wait); continue;
     }
     throw Error('GitHub request failed: HTTP ' + response.status);
